@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 import torch
 from torch.nn import functional as F
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, RandomSampler
 
 from model import DeploymentModel, GestureDetector
 
@@ -65,13 +65,17 @@ def center_targets(boxes, labels, grid, class_count):
 
 
 class GestureImages(Dataset):
-    def __init__(self, root, split, classes, size, augment=False):
+    def __init__(self, root, split, classes, size, augment=False, hand_locator=False):
         self.root, self.classes, self.size = root, classes, size
         self.training, self.augment = split == "train", augment
+        self.hand_locator = hand_locator
         # Flipping would exchange the meaning of a directional gesture.
         self.allow_flip = not any("left" in c.lower() or "right" in c.lower() for c in classes)
         lines = (root / "manifests" / (split + ".jsonl")).read_text().splitlines()
         self.rows = [json.loads(line) for line in lines if line.strip()]
+        if hand_locator:
+            for row in self.rows:
+                row["labels"] = [0] * len(row["boxes"])
         if not self.rows:
             raise ValueError(f"Empty split: {split}")
 
@@ -84,7 +88,13 @@ class GestureImages(Dataset):
         labels = np.asarray(row["labels"], dtype=np.int64)
         with Image.open(self.root / row["image"]) as source:
             source.draft("RGB", (self.size, self.size))
-            image = source.convert("RGB").resize((self.size, self.size), Image.Resampling.BILINEAR)
+            image = source.convert("RGB")
+            if self.hand_locator and self.augment:
+                from locator_data import locator_view
+                image, boxes = locator_view(image, boxes, self.size)
+                labels = np.zeros(len(boxes), dtype=np.int64)
+            else:
+                image = image.resize((self.size, self.size), Image.Resampling.BILINEAR)
         if self.augment:
             image, boxes = augment_image(image, boxes, self.size, self.allow_flip)
         pixels = torch.from_numpy(np.asarray(image).copy()).permute(2, 0, 1)
@@ -269,6 +279,9 @@ def main():
     parser.add_argument("--no-augment", action="store_true")
     parser.add_argument("--fusion", choices=("sum", "gated"), default="sum")
     parser.add_argument("--backbone-weights", type=Path)
+    parser.add_argument("--hand-locator", action="store_true", help="Learn one hand class from all annotated poses")
+    parser.add_argument("--init-detector", type=Path, help="Initialize the hand locator from the course detector")
+    parser.add_argument("--epoch-samples", type=int, help="Draw this many training images per epoch")
     parser.add_argument("--onnx", action="store_true")
     parser.add_argument("--time-minutes", type=float, help="Soft budget, including final evaluation and export")
     args = parser.parse_args()
@@ -289,12 +302,16 @@ def main():
     torch.backends.cudnn.benchmark = True
     torch.set_num_threads(1)
     classes = json.loads((args.data / "manifests/classes.json").read_text())
-    train = GestureImages(args.data, "train", classes, args.size, not args.no_augment)
-    val = GestureImages(args.data, "val", classes, args.size)
+    if args.hand_locator:
+        classes = ["hand"]
+    train = GestureImages(args.data, "train", classes, args.size, not args.no_augment, args.hand_locator)
+    val = GestureImages(args.data, "val", classes, args.size, hand_locator=args.hand_locator)
     loader_kwargs = dict(batch_size=args.batch, num_workers=args.workers, pin_memory=True)
     if args.workers:
         loader_kwargs.update(persistent_workers=True, prefetch_factor=2)
-    train_loader = DataLoader(train, shuffle=True, generator=torch.Generator().manual_seed(args.seed), **loader_kwargs)
+    generator = torch.Generator().manual_seed(args.seed)
+    sampler = RandomSampler(train, num_samples=args.epoch_samples, generator=generator) if args.epoch_samples else None
+    train_loader = DataLoader(train, shuffle=sampler is None, sampler=sampler, generator=generator, **loader_kwargs)
     val_loader = DataLoader(val, **loader_kwargs)
     model = GestureDetector(len(classes), fusion=args.fusion).to(device, memory_format=torch.channels_last)
     if args.backbone_weights:
@@ -302,6 +319,13 @@ def main():
         # Official ImageNet files from older torch versions may lack num_batches_tracked.
         keep = {k: v for k, v in weights.items() if k in model.backbone.state_dict()}
         model.backbone.load_state_dict(keep, strict=True)
+    if args.init_detector:
+        if not args.hand_locator:
+            parser.error("--init-detector is for a class-agnostic locator")
+        weights = torch.load(args.init_detector, map_location="cpu", weights_only=True)["model"]
+        weights["heat.1.weight"] = weights["heat.1.weight"].mean(0, keepdim=True)
+        weights["heat.1.bias"] = weights["heat.1.bias"].mean().reshape(1)
+        model.load_state_dict(weights)
     deploy = DeploymentModel(model)
     lr = args.lr
     parameters = [
@@ -328,7 +352,7 @@ def main():
             torch.nn.utils.clip_grad_norm_(model.parameters(), 8.)
             optimizer.step()
             loss_sum += loss.detach() * images.size(0)
-        loss_value = float(loss_sum.item() / len(train))
+        loss_value = float(loss_sum.item() / len(train_loader.sampler))
         if not math.isfinite(loss_value):
             raise FloatingPointError(f"Non-finite training loss in epoch {epoch}")
         validation = detection_metrics(val.rows, predict(deploy, val_loader, device), classes)
@@ -358,7 +382,7 @@ def main():
                     architecture=model.architecture, fusion=model.fusion,
                     input="RGB float32 [0,1], NCHW, bilinear resize", output="top 50 [x1,y1,x2,y2,score,class]")
     save_json(args.out / "metadata.json", metadata)
-    test = GestureImages(args.data, "test", classes, args.size)
+    test = GestureImages(args.data, "test", classes, args.size, hand_locator=args.hand_locator)
     test_predictions = predict(deploy, DataLoader(test, **loader_kwargs), device)
     test_metrics = detection_metrics(test.rows, test_predictions, classes, fixed_threshold=threshold)
     with (args.out / "test_predictions.jsonl").open("w") as output:

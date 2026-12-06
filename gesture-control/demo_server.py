@@ -10,6 +10,7 @@ import secrets
 import socket
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -139,8 +140,40 @@ def select_boxes(rows, classes, threshold, overlap):
     return kept
 
 
+NEAR_SIDE = 0.20
+
+
+def roi_proposals(locator_boxes, rgb_boxes):
+    def near(b):
+        x1, y1, x2, y2 = b["box"]
+        return max(x2-x1, y2-y1) >= NEAR_SIDE
+
+    proposals = [dict(b, origin="locator") for b in locator_boxes if near(b)]
+    distant = []
+    for b in rgb_boxes:
+        if any(iou(b["box"], p["box"]) >= .35 for p in proposals):
+            continue
+        if near(b):
+            proposals.append(dict(b, origin="rgb"))
+        else:
+            distant.append(b)
+    return proposals, distant
+
+
+def classified_boxes(proposals, labels, probabilities, threshold):
+    results, audit = [], []
+    for proposal, label, probability in zip(proposals, labels, probabilities):
+        accepted = label in ACTIONS and probability >= threshold
+        audit.append({"box": proposal["box"], "proposal_source": proposal["origin"],
+                      "proposal_score": proposal["score"], "roi_label": label,
+                      "roi_score": probability, "accepted": accepted})
+        if accepted:
+            results.append({"box": proposal["box"], "label": label, "score": probability, "source": "roi"})
+    return results, audit
+
+
 class Detector:
-    def __init__(self, run):
+    def __init__(self, run, locator=None, roi=None):
         import numpy as np
         import torch
         from PIL import Image
@@ -156,27 +189,79 @@ class Detector:
         if not set(ACTIONS).issubset(self.meta["classes"]):
             raise ValueError("metadata.json must include palm, fist and like.")
         self.model = torch.jit.load(str(run / "detector.ts"), map_location="cuda:0").eval()
+        if (locator is None) != (roi is None):
+            raise ValueError("The locator and ROI classifier must be provided together.")
+        self.locator = None
+        self.backend = "two_stage" if locator is not None else "rgb"
+        if locator is not None:
+            from roi_model import square_crop
+            self.crop = square_crop
+            self.loc_meta = json.loads((locator / "metadata.json").read_text())
+            self.roi_meta = json.loads((roi / "metadata.json").read_text())
+            if self.loc_meta["classes"] != ["hand"] or self.roi_meta["classes"] != ["palm", "fist", "like", "other"]:
+                raise ValueError("Unexpected locator or ROI classifier labels")
+            self.loc_threshold = min(.20, self.loc_meta["score_threshold"])
+            self.locator = torch.jit.load(str(locator / "detector.ts"), map_location="cuda:0").eval()
+            self.classifier = torch.jit.load(str(roi / "classifier.ts"), map_location="cuda:0").eval()
+            self.classify(Image.new("RGB", (144, 144)), [{"box": [0, 0, 1, 1]}])
+        size = self.meta["input_size"]
+        sample = io.BytesIO()
+        Image.new("RGB", (size, size)).save(sample, format="JPEG")
+        for _ in range(3):
+            self.infer(sample.getvalue())
 
-    def infer(self, jpeg):
-        Image = self.Image
-        with Image.open(io.BytesIO(jpeg)) as image:
-            if image.format != "JPEG" or image.width * image.height > 4_000_000:
-                raise ValueError("Expected a camera JPEG of at most 4 megapixels.")
-            size = self.meta["input_size"]
-            rgb = image.convert("RGB").resize((size, size), Image.Resampling.BILINEAR)
-            pixels = self.np.array(rgb)
+    def detect(self, image, model, meta, threshold):
+        size = meta["input_size"]
+        pixels = self.np.array(image.resize((size, size), self.Image.Resampling.BILINEAR))
         with self.torch.inference_mode():
             tensor = self.torch.from_numpy(pixels).permute(2, 0, 1)[None]
             tensor = tensor.to(device="cuda:0", dtype=self.torch.float32).div_(255)
-            rows = self.model(tensor)[0].cpu().tolist()
-        return select_boxes(rows, self.meta["classes"], self.meta["score_threshold"], self.meta["nms_iou"])
+            rows = model(tensor)[0].cpu().tolist()
+        return select_boxes(rows, meta["classes"], threshold, meta["nms_iou"])
+
+    def classify(self, image, proposals):
+        crops = [self.np.asarray(self.crop(image, p["box"], self.roi_meta["input_size"],
+                                           context=self.roi_meta["crop_context"])) for p in proposals]
+        with self.torch.inference_mode():
+            batch = self.torch.from_numpy(self.np.stack(crops)).permute(0, 3, 1, 2)
+            batch = batch.to(device="cuda:0", dtype=self.torch.float32).div_(255)
+            scores, indices = self.classifier(batch).float().softmax(1).max(1)
+            labels = [self.roi_meta["classes"][i] for i in indices.cpu().tolist()]
+            return labels, scores.cpu().tolist()
+
+    def infer_with_source(self, jpeg):
+        with self.Image.open(io.BytesIO(jpeg)) as image:
+            if image.format != "JPEG" or image.width * image.height > 4_000_000:
+                raise ValueError("Expected a camera JPEG of at most 4 megapixels.")
+            rgb = image.convert("RGB")
+        boxes = self.detect(rgb, self.model, self.meta, self.meta["score_threshold"])
+        for b in boxes:
+            b["source"] = "rgb"
+        if self.locator is None:
+            return {"source": "rgb", "boxes": boxes, "locator_count": 0, "roi_hands": []}
+        located = self.detect(rgb, self.locator, self.loc_meta, self.loc_threshold)
+        proposals, far = roi_proposals(located, boxes)
+        if not proposals:
+            return {"source": "rgb", "boxes": far, "locator_count": len(located), "roi_hands": []}
+        labels, scores = self.classify(rgb, proposals)
+        near, audit = classified_boxes(proposals, labels, scores, self.roi_meta["score_threshold"])
+        return {"source": "roi_near", "boxes": sorted(near+far, key=lambda b: -b["score"]),
+                "locator_count": len(located), "roi_hands": audit}
+
+    def infer(self, jpeg):
+        return self.infer_with_source(jpeg)["boxes"]
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def reply(self, code, body, mime="application/json"):
         if mime == "application/json":
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
+        if code >= 400:
+            self.close_connection = True
+            self.send_header("Connection", "close")
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -188,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.reply(200, self.server.html, "text/html; charset=utf-8")
         elif self.path == "/health":
-            info = {"ready": True, "device": self.server.detector.gpu, "fusion": self.server.detector.fusion,
+            info = {"ready": True, "device": self.server.detector.gpu, "backend": self.server.detector.backend, "fusion": self.server.detector.fusion,
                     "job": os.environ["SLURM_JOB_ID"], "node": socket.gethostname().split(".")[0]}
             nonce = self.headers.get("X-Demo-Challenge", "")
             if len(nonce) == 32 and all(ch in "0123456789abcdef" for ch in nonce):
@@ -198,6 +283,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": "Not found"})
 
     def do_POST(self):
+        if self.headers.get("Transfer-Encoding") or (self.path != "/api/frame" and self.headers.get("Content-Length", "0") != "0"):
+            return self.reply(400, {"error": "Unexpected request body"})
         if not hmac.compare_digest(self.headers.get("X-Demo-Key", "").encode(), self.server.key):
             return self.reply(403, {"error": "连接密钥有误。请打开服务启动时显示的完整链接。"})
         srv = self.server
@@ -230,10 +317,10 @@ class Handler(BaseHTTPRequestHandler):
             jpeg = self.rfile.read(size)
             with srv.lock:
                 tic = time.monotonic()
-                boxes = srv.detector.infer(jpeg)
+                result = srv.inference_worker.submit(srv.detector.infer_with_source, jpeg).result()
                 now = time.monotonic()
-                state = current_session.observe(boxes, now)
-            self.reply(200, {"boxes": boxes, **state,
+                state = current_session.observe(result["boxes"], now)
+            self.reply(200, {**result, **state,
                              "server_ms": round(1000 * (now - tic), 1)})
         except (ValueError, OSError) as exc:
             if isinstance(exc, (BrokenPipeError, ConnectionResetError)):
@@ -251,13 +338,21 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", type=Path, required=True, help="directory with detector.ts and metadata.json")
+    parser.add_argument("--locator", type=Path, help="self-trained hand locator run directory")
+    parser.add_argument("--roi", type=Path, help="self-trained four-class ROI run directory")
     parser.add_argument("--bind", default="127.0.0.1", help="compute-node address reachable by the SSH forward")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--key-file", type=Path, help="write a fresh access key to this NEW private file")
     args = parser.parse_args()
-    detector = Detector(args.run)
-    srv = ThreadingHTTPServer((args.bind, args.port), Handler)
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="gesture-infer") as worker:
+        detector = worker.submit(Detector, args.run, args.locator, args.roi).result()
+        with ThreadingHTTPServer((args.bind, args.port), Handler) as srv:
+            serve(srv, args, detector, worker)
+
+
+def serve(srv, args, detector, worker):
     srv.detector = detector
+    srv.inference_worker = worker
     srv.sessions = {}
     srv.lock = threading.Lock()
     secret = secrets.token_urlsafe(24)

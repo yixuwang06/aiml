@@ -1,0 +1,12 @@
+{
+  "classes": [
+    "hand"
+  ],
+  "input_size": 288,
+  "score_threshold": 0.42,
+  "nms_iou": 0.45,
+  "architecture": "resnet18_center_s8s16",
+  "fusion": "sum",
+  "input": "RGB float32 [0,1], NCHW, bilinear resize",
+  "output": "top 50 [x1,y1,x2,y2,score,class]"
+}

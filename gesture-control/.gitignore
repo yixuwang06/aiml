@@ -16,3 +16,12 @@ __pycache__/
 !/runs/gated/metadata.json
 !/runs/selected.txt
 !/runs/selection.json
+!/runs/locator/
+/runs/locator/*
+!/runs/locator/detector.ts
+!/runs/locator/metadata.json
+!/runs/roi/
+/runs/roi/*
+!/runs/roi/classifier.ts
+!/runs/roi/metadata.json
+/data_full/

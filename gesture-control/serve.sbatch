@@ -28,5 +28,8 @@ test -s "runs/$model/detector.ts" && test -s "runs/$model/metadata.json" || {
     echo "Missing exported detector.ts or metadata.json in runs/$model" >&2
     exit 1
 }
-exec python demo_server.py --run "runs/$model" --bind "$(hostname -s)" \
+for asset in runs/locator/{detector.ts,metadata.json} runs/roi/{classifier.ts,metadata.json}; do
+    [[ -s "$asset" ]] || { echo "Missing two-stage camera asset: $asset" >&2; exit 1; }
+done
+exec python demo_server.py --run "runs/$model" --locator runs/locator --roi runs/roi --bind "$(hostname -s)" \
     --key-file "demo-$SLURM_JOB_ID.key"

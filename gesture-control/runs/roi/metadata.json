@@ -1,0 +1,21 @@
+{
+  "classes": [
+    "palm",
+    "fist",
+    "like",
+    "other"
+  ],
+  "input_size": 144,
+  "crop_context": 1.35,
+  "pad_rgb": [
+    128,
+    128,
+    128
+  ],
+  "score_threshold": 0.62,
+  "architecture": "resnet18_four_class_roi",
+  "output": "logits",
+  "initialization": "torchvision ResNet18 ImageNet-1K V1",
+  "initialization_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+  "threshold_rule": "Four-class top1 softmax; scores below threshold become other"
+}

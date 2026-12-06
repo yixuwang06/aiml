@@ -3,49 +3,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>手势翻页器</title>
+<title>手势操控</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff4f2;color:#102e29;font:16px/1.6 "Source Sans 3","PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1080px;margin:auto;padding:40px 20px}h1{font-size:clamp(28px,4vw,46px);margin:0 0 4px;font-weight:720}p{margin:4px 0 16px}canvas{width:100%;height:auto;display:block;background:#142d2c;border-radius:12px}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}button,a, input{font:inherit}
-button,a{border:1px solid #14544b;border-radius:7px;padding:7px 15px;color:#14544b;background:white;text-decoration:none;cursor:pointer}
-button.primary{color:white;background:#14544b}button:disabled{opacity:.46;cursor:default}input{min-width:130px;max-width:210px;border:1px solid #889e99;border-radius:6px;padding:5px 8px}
-label{font-size:14px}output{display:block;min-height:26px}video#replay{width:min(100%,620px);margin-top:10px}#camera{position:fixed;left:-9999px;width:2px;height:2px}
+*{box-sizing:border-box}body{margin:0;background:#101413;color:#f1f4f3;font:16px/1.45 "Source Sans 3","PingFang SC",sans-serif}
+main{width:fit-content;max-width:100%;margin:0 auto;padding:8px}canvas{display:block;background:#171c1a;max-width:100%;max-height:calc(100vh - 110px);max-height:calc(100svh - 110px);width:auto;height:auto;margin:auto}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}button,a,summary,input{font:inherit}button,a,summary{border:1px solid #55615b;border-radius:6px;background:#202722;color:#f7f8f7;padding:6px 12px;cursor:pointer;text-decoration:none}
+button.primary{background:#e2f5ec;color:#163428;border-color:#e2f5ec}button:disabled{opacity:.42;cursor:default}details{position:relative}details>div{position:absolute;z-index:1;bottom:42px;right:0;background:#202722;border:1px solid #526158;border-radius:7px;padding:12px;white-space:nowrap}label{display:block;font-size:14px;margin:4px}input{width:175px}
+output{font-size:14px}#camera{position:fixed;left:-9999px;width:2px;height:2px}#replay{width:min(100%,640px);margin-top:8px}.controls-end{margin-left:auto}
 </style>
 <main>
-<h1>手势翻页器</h1>
-<p>张开手掌翻到下一页，握拳返回上一页，竖起拇指收藏或取消收藏当前页。</p>
-<canvas id="stage" width="1280" height="600" aria-label="摄像头检测画面与手势控制的阅读卡"></canvas>
-<div class="controls">
-<label id="keyLabel">连接密钥 <input id="access" type="password" autocomplete="off"></label>
+<canvas id="stage" width="960" height="540" aria-label="实时手势控制画面"></canvas>
+<nav>
 <button class="primary" id="cameraButton">开启摄像头</button>
 <button id="recordButton" disabled>开始录制</button>
-<label>学号和姓名 <input id="owner" placeholder="用于视频文件名"></label>
 <a id="save" hidden>下载视频</a>
-</div>
-<output id="status" role="status">等待连接。</output>
+<details class="controls-end" id="settings"><summary>设置</summary><div>
+<label>连接密钥 <input id="access" type="password" autocomplete="off"></label>
+<label>学号姓名 <input id="owner"></label>
+</div></details>
+</nav>
+<output id="status" role="status"></output>
 <video id="replay" controls hidden></video>
 <video id="camera" autoplay playsinline muted></video>
 </main>
 <script>
 "use strict";
-const $ = id => document.getElementById(id);
-const stage=$("stage"), ctx=stage.getContext("2d"), camera=$("camera");
-const shot=document.createElement("canvas"), shotCtx=shot.getContext("2d");
-const W=stage.width,H=stage.height,V=808;
+const $=id=>document.getElementById(id);
+const stage=$("stage"),ctx=stage.getContext("2d"),camera=$("camera");
+const shot=document.createElement("canvas"),shotCtx=shot.getContext("2d");
 const font='"PingFang SC","Microsoft YaHei",sans-serif';
 const labels={palm:"手掌",fist:"握拳",like:"拇指"};
-const actions={next:"下一页",previous:"上一页",bookmark:"切换收藏"};
-const pages=[
-  ["相机输入","浏览器采集摄像头画面，","将当前帧发送到计算节点。"],
-  ["手势检测","网络在画面中定位手部，","给出手势类别与置信度。"],
-  ["指令触发","同一手势稳定出现后执行指令。","保持姿势只触发一次。"],
-  ["视频回放","录制画面同时保留检测框、","阅读页码和收藏状态。"]
-];
-let stream=null, session="", active=false, generation=0, device="", fps=0, previousFrame=0;
+const actions={next:"下一页",previous:"上一页",bookmark:"收藏"};
+const blankState={page:0,bookmark:false};
+let stream=null,session="",active=false,generation=0,fps=0,previousFrame=0;
 let recorder=null,recordStart=0,recordTimer=0,recordStream=null,clipUrl="",hasFrame=false;
-let statusNote="", recordingFailure="";
-const blankState={page:0,bookmark:false,events:0,last_action:null};
+let statusNote="",recordingFailure="",latest=null,captured=0,arrived=0,latency=0;
+let actionText="",actionUntil=0,animation=0;
 const fragment=location.hash.slice(1);
 if(fragment){
   const params=new URLSearchParams(fragment);
@@ -53,47 +46,39 @@ if(fragment){
   if(params.has("owner"))$("owner").value=params.get("owner");
   history.replaceState(null,"",location.pathname);
 }
+$("settings").open=!$("access").value;
 function status(msg){$("status").textContent=msg;}
-function text(s,x,y,size,color,weight=450){
-  ctx.font=weight+" "+size+"px "+font;ctx.fillStyle=color;ctx.fillText(s,x,y);
+function badge(text,x,y,size,color="white",alignRight=false){
+  ctx.font="600 "+size+"px "+font;
+  const width=ctx.measureText(text).width+20;
+  const left=alignRight?x-width:x;
+  ctx.fillStyle="rgba(12,20,17,.80)";ctx.fillRect(left,y,width,size+16);
+  ctx.fillStyle=color;ctx.fillText(text,left+10,y+size+3);
 }
-function draw(result,ms=0){
-  ctx.fillStyle="#112726";ctx.fillRect(0,0,W,H);
-  const s=result?.controls||blankState;
-  if(result && shot.width && shot.height){
-    const scale=Math.min(V/shot.width,(H-60)/shot.height);
-    const dw=shot.width*scale,dh=shot.height*scale,dx=(V-dw)/2,dy=(H-60-dh)/2;
-    ctx.save();ctx.translate(dx+dw,dy);ctx.scale(-1,1);ctx.drawImage(shot,0,0,dw,dh);ctx.restore();
-    ctx.save();ctx.beginPath();ctx.rect(dx,dy,dw,dh);ctx.clip();
-    for(const [i,d] of result.boxes.entries()){
-      const selected=i===result.tracking?.selected;
-      const [x1,y1,x2,y2]=d.box;
-      const x=dx+(1-x2)*dw,y=dy+y1*dh,bw=(x2-x1)*dw,bh=(y2-y1)*dh;
-      ctx.lineWidth=selected?4:2;ctx.strokeStyle=selected?"#65ffbf":"#c6cdd0";ctx.strokeRect(x,y,bw,bh);
-      const str=(selected?"控制手 · ":"")+(labels[d.label]||d.label)+" "+Math.round(d.score*100)+"%";
-      ctx.font="600 20px "+font;
-      const tw=ctx.measureText(str).width+14,tx=Math.max(dx,Math.min(x,dx+dw-tw)),ty=Math.max(dy,Math.min(y-27,dy+dh-27));
-      ctx.fillStyle="#10392e";ctx.fillRect(tx,ty,tw,27);text(str,tx+7,ty+21,20,"#a6ffca",600);
+function draw(now=performance.now()){
+  const W=960,H=W*stage.height/stage.width,scale=stage.width/W;
+  ctx.setTransform(scale,0,0,scale,0,0);
+  ctx.fillStyle="#171c1a";ctx.fillRect(0,0,W,H);
+  if(!active||camera.readyState<2)return;
+  ctx.save();ctx.translate(W,0);ctx.scale(-1,1);ctx.drawImage(camera,0,0,W,H);ctx.restore();
+  if(latest&&now-arrived<650&&now-captured<1800){
+    for(const [i,d] of latest.boxes.entries()){
+      const selected=i===latest.tracking?.selected;
+      const [x1,y1,x2,y2]=d.box,x=(1-x2)*W,y=y1*H;
+      ctx.lineWidth=selected?4:2;ctx.strokeStyle=selected?"#5dffaf":"#d6dcd8";
+      ctx.strokeRect(x,y,(x2-x1)*W,(y2-y1)*H);
+      const label=(labels[d.label]||d.label)+" "+Math.round(d.score*100)+"%";
+      badge(label,Math.min(x,W-133),Math.max(0,y-33),17,ctx.strokeStyle);
     }
-    ctx.restore();
-  }else text("等待摄像头画面",Math.round(V/2)-120,H/2,32,"#c1d5ce");
-  ctx.fillStyle="#112726";ctx.fillRect(0,H-60,V,60);
-  const performanceText=result ? fps.toFixed(1)+" 帧/秒   往返 "+Math.round(ms)+" ms   服务处理 "+Math.round(result.server_ms)+" ms" : "摄像头尚未开启";
-  text(performanceText,22,H-22,20,"#cfdfdb");
-  ctx.fillStyle="#f9f8f0";ctx.fillRect(V,0,W-V,H);
-  const lx=V+32;
-  text("阅读卡",lx,57,23,"#40655a",600);text((s.page+1)+" / "+pages.length,W-90,57,23,"#40655a",600);
-  ctx.fillStyle="#d9e3da";ctx.fillRect(lx,81,W-lx-32,2);
-  const p=pages[s.page];text(p[0],lx,174,51,"#162e2a",720);
-  text(p[1],lx,232,23,"#38554b");text(p[2],lx,272,23,"#38554b");
-  text(s.bookmark?"已收藏":"未收藏",lx,353,30,s.bookmark?"#995300":"#64786d",650);
-  text("最近指令   "+(actions[s.last_action]||"等待手势"),lx,420,23,"#294b3f");
-  text("已执行 "+s.events+" 次",lx,461,20,"#4c675d");
-  text(device||"单张 RTX 5090",lx,555,19,"#476257");
-  if(recorder?.state==="recording"){
-    const sec=Math.floor((performance.now()-recordStart)/1000);
-    ctx.fillStyle="#942d2d";ctx.fillRect(12,10,107,35);text("录制 "+sec+"s",22,35,19,"white",650);
   }
+  const s=latest?.controls||blankState;
+  badge("页 "+(s.page+1)+"/4    "+(s.bookmark?"★ 已收藏":"☆ 未收藏"),14,14,24,s.bookmark?"#ffdf80":"white");
+  if(now<actionUntil)badge(actionText,14,H-49,21,"#9dffca");
+  if(latest)badge("识别 "+fps.toFixed(1)+" FPS  ·  "+Math.round(latency)+" ms",W-14,H-44,16,"white",true);
+}
+function preview(now){
+  if(!active)return;
+  draw(now);animation=requestAnimationFrame(preview);
 }
 const key=()=>$("access").value.trim();
 async function post(path,body=null,id=session,timeout=18000){
@@ -106,31 +91,36 @@ async function post(path,body=null,id=session,timeout=18000){
   }finally{clearTimeout(timer);}
 }
 function stopCamera(message){
-  active=false;++generation;hasFrame=false;clearInterval(recordTimer);
+  active=false;++generation;hasFrame=false;clearInterval(recordTimer);cancelAnimationFrame(animation);
   if(recorder?.state==="recording"){statusNote=message||"";recorder.stop();}
   const old=session;session="";if(old)post("/api/end",null,old,4000).catch(()=>{});
   if(stream)stream.getTracks().forEach(track=>track.stop());
   stream=null;camera.srcObject=null;$("cameraButton").textContent="开启摄像头";
   $("cameraButton").disabled=false;$("recordButton").disabled=true;$("access").disabled=false;
-  status(message||"摄像头已关闭。");
+  draw();status(message||"");
 }
 async function frames(gen){
-  let first=true;
   try{
     while(active&&gen===generation){
+      const start=performance.now();
       shotCtx.drawImage(camera,0,0,shot.width,shot.height);
-      const image=await new Promise(resolve=>shot.toBlob(resolve,"image/jpeg",0.8));
+      const image=await new Promise(resolve=>shot.toBlob(resolve,"image/jpeg",0.62));
       if(!active||gen!==generation)return;
       if(!image)throw new Error("摄像帧编码失败。");
-      const start=performance.now(),result=await post("/api/frame",image);
+      const result=await post("/api/frame",image);
       if(!active||gen!==generation)return;
       const now=performance.now();
       if(previousFrame){const sample=1000/(now-previousFrame);fps=fps?0.75*fps+0.25*sample:sample;}
-      previousFrame=now;draw(result,now-start);hasFrame=true;
-      if(first){first=false;$("recordButton").disabled=!window.MediaRecorder||!stage.captureStream;
-        if($("recordButton").disabled)status("当前浏览器无法录制画布。请使用支持 MediaRecorder 与 canvas.captureStream 的桌面浏览器。");
-        else status("已连接。单手做手势并保持半秒，移开手后可以重复同一动作。");}
-      await new Promise(r=>setTimeout(r,Math.max(0,65-(performance.now()-start))));
+      previousFrame=now;latest=result;captured=start;arrived=now;latency=now-start;
+      if(result.controls.action){
+        actionText=result.controls.action==="bookmark"?(result.controls.bookmark?"已收藏":"取消收藏"):actions[result.controls.action];
+        actionUntil=now+1400;
+      }
+      if(!hasFrame){
+        hasFrame=true;$("recordButton").disabled=!window.MediaRecorder||!stage.captureStream;
+        status($("recordButton").disabled?"此浏览器不支持视频录制。":"");
+      }
+      await new Promise(r=>setTimeout(r,Math.max(0,60-(performance.now()-start))));
     }
   }catch(e){if(active&&gen===generation)stopCamera("连接中断："+e.message);}
 }
@@ -138,16 +128,20 @@ $("cameraButton").onclick=async()=>{
   if(active){stopCamera();return;}
   $("cameraButton").disabled=true;
   try{
-    if(!navigator.mediaDevices?.getUserMedia)throw new Error("请从 localhost 转发地址打开此页面。");
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error("请从 localhost 打开。");
     const meta=await post("/api/start");session=meta.session;
-    device=meta.device+" · "+(meta.fusion==="gated"?"空间门控":"直接相加");
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:800},height:{ideal:600},frameRate:{ideal:20}}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:25}}});
     camera.srcObject=stream;await camera.play();
-    shot.width=Math.min(camera.videoWidth,800);shot.height=Math.max(1,Math.round(shot.width*camera.videoHeight/camera.videoWidth));
-    previousFrame=0;fps=0;hasFrame=false;active=true;$("access").disabled=true;
+    const vw=camera.videoWidth,vh=camera.videoHeight;
+    const uploadScale=Math.min(1,384/Math.max(vw,vh));
+    shot.width=Math.max(1,Math.round(vw*uploadScale));shot.height=Math.max(1,Math.round(vh*uploadScale));
+    const displayScale=Math.min(1,1280/Math.max(vw,vh));
+    stage.width=Math.max(1,Math.round(vw*displayScale));stage.height=Math.max(1,Math.round(vh*displayScale));
+    previousFrame=0;fps=0;latest=null;actionUntil=0;hasFrame=false;active=true;
+    $("access").disabled=true;$("settings").open=false;
     $("cameraButton").disabled=false;$("cameraButton").textContent="关闭摄像头";
     stream.getVideoTracks()[0].onended=()=>{if(active)stopCamera("摄像头已断开。");};
-    status("已开启摄像头，等待第一帧检测。");frames(++generation);
+    status("正在连接检测服务…");animation=requestAnimationFrame(preview);frames(++generation);
   }catch(e){stopCamera("无法开启："+e.message);}
 };
 function syncRecording(){
@@ -162,7 +156,7 @@ $("recordButton").onclick=()=>{
     const choices=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"];
     const mime=choices.find(type=>MediaRecorder.isTypeSupported(type));
     if(!mime)throw new Error("浏览器没有可用的视频编码器。");
-    const chunks=[];recordStream=stage.captureStream(20);
+    const chunks=[];recordStream=stage.captureStream(25);
     recorder=new MediaRecorder(recordStream,{mimeType:mime,videoBitsPerSecond:3000000});
     const current=recorder;
     recordingFailure="";statusNote="";
@@ -181,10 +175,10 @@ $("recordButton").onclick=()=>{
       status(statusNote+" 已录制约 "+elapsed.toFixed(1)+" 秒。"+(elapsed<10?"本段不足 10 秒，请重新录制。":"请回放检查手势和页面变化，再下载视频。"));
     };
     recorder.start(500);recordStart=performance.now();recordTimer=setInterval(syncRecording,200);syncRecording();
-    status("正在录制摄像头检测画面与阅读卡。满 10 秒可手动结束，115 秒自动结束。");
+    status("");
   }catch(e){recordStream?.getTracks().forEach(t=>t.stop());recordStream=null;recorder=null;status("无法录制："+e.message);}
 };
 window.addEventListener("pagehide",()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
-draw(null);
+draw();
 </script>
 </html>

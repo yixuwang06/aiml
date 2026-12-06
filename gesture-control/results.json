@@ -356,6 +356,1012 @@
       "previous",
       "bookmark"
     ],
-    "torchscript_sha256": "7779997472f7dcfe67b7d4ebf46ced1b0c334750a6b25ba4e6e67a491b026fde"
+    "torchscript_sha256": "7779997472f7dcfe67b7d4ebf46ced1b0c334750a6b25ba4e6e67a491b026fde",
+    "replay_scope": "Earlier three-class detector HTTP replay of three public test images, nine frames each.",
+    "default_pipeline": "Self-trained class-agnostic hand locator and four-class ROI recognizer for near hands; retained RGB detections for distant hands.",
+    "weights": {
+      "rgb": {
+        "path": "runs/augmented/detector.ts",
+        "sha256": "7779997472f7dcfe67b7d4ebf46ced1b0c334750a6b25ba4e6e67a491b026fde"
+      },
+      "locator": {
+        "path": "runs/locator/detector.ts",
+        "sha256": "c9c267e306e3d49e449fd1efb5288f9f0df3930a9a00918fc5e8da9919b5deb9"
+      },
+      "roi": {
+        "path": "runs/roi/classifier.ts",
+        "sha256": "ed180efaa27e1bb84ca0889c51546914314872188cf572c6d4e96a881d9cdcc7"
+      }
+    }
+  },
+  "full_data": {
+    "source": "https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p",
+    "revision": "40b00da827c57b98efb5bc73f5abf49307c713d4",
+    "archive_sha256": "575efb79315ee0de1415bbbacb0ded975ad156cb7c43b1538f27a91c29134861",
+    "source_images": 31833,
+    "classes": [
+      "palm",
+      "fist",
+      "like",
+      "other"
+    ],
+    "subject_split_target": [
+      0.75,
+      0.1,
+      0.15
+    ],
+    "source_image_groups": {
+      "call": 1763,
+      "dislike": 1783,
+      "fist": 1735,
+      "four": 1805,
+      "like": 1732,
+      "mute": 1811,
+      "ok": 1750,
+      "one": 1778,
+      "palm": 1770,
+      "peace": 1769,
+      "peace_inverted": 1742,
+      "rock": 1736,
+      "stop": 1748,
+      "stop_inverted": 1803,
+      "three": 1751,
+      "three2": 1737,
+      "two_up": 1855,
+      "two_up_inverted": 1765
+    },
+    "splits": {
+      "train": {
+        "images": 23941,
+        "subjects": 6014,
+        "boxes": 29016,
+        "empty_images": 0,
+        "no_command_images": 20019,
+        "boxes_by_class": {
+          "other": 25094,
+          "fist": 1301,
+          "like": 1296,
+          "palm": 1325
+        },
+        "boxes_by_raw_label": {
+          "call": 1344,
+          "dislike": 1343,
+          "fist": 1301,
+          "four": 1335,
+          "like": 1296,
+          "mute": 1347,
+          "no_gesture": 5076,
+          "ok": 1306,
+          "one": 1364,
+          "palm": 1325,
+          "peace": 1333,
+          "peace_inverted": 1332,
+          "rock": 1307,
+          "stop": 1304,
+          "stop_inverted": 1373,
+          "three": 1312,
+          "three2": 1312,
+          "two_up": 1372,
+          "two_up_inverted": 1334
+        }
+      },
+      "val": {
+        "images": 2857,
+        "subjects": 793,
+        "boxes": 3553,
+        "empty_images": 0,
+        "no_command_images": 2376,
+        "boxes_by_class": {
+          "other": 3072,
+          "fist": 153,
+          "like": 150,
+          "palm": 178
+        },
+        "boxes_by_raw_label": {
+          "call": 182,
+          "dislike": 147,
+          "fist": 153,
+          "four": 153,
+          "like": 150,
+          "mute": 174,
+          "no_gesture": 696,
+          "ok": 148,
+          "one": 148,
+          "palm": 178,
+          "peace": 174,
+          "peace_inverted": 155,
+          "rock": 142,
+          "stop": 153,
+          "stop_inverted": 159,
+          "three": 157,
+          "three2": 154,
+          "two_up": 172,
+          "two_up_inverted": 158
+        }
+      },
+      "test": {
+        "images": 5035,
+        "subjects": 1166,
+        "boxes": 6315,
+        "empty_images": 0,
+        "no_command_images": 4202,
+        "boxes_by_class": {
+          "other": 5482,
+          "fist": 280,
+          "like": 286,
+          "palm": 267
+        },
+        "boxes_by_raw_label": {
+          "call": 237,
+          "dislike": 293,
+          "fist": 280,
+          "four": 317,
+          "like": 286,
+          "mute": 290,
+          "no_gesture": 1280,
+          "ok": 296,
+          "one": 266,
+          "palm": 267,
+          "peace": 262,
+          "peace_inverted": 255,
+          "rock": 287,
+          "stop": 291,
+          "stop_inverted": 271,
+          "three": 282,
+          "three2": 271,
+          "two_up": 311,
+          "two_up_inverted": 273
+        }
+      }
+    },
+    "subjects": 7973,
+    "boxes": 38884
+  },
+  "hand_locator": {
+    "settings": {
+      "data": "data_full",
+      "out": "runs/locator",
+      "epochs": 10,
+      "size": 288,
+      "batch": 48,
+      "workers": 3,
+      "seed": 2026,
+      "lr": 0.0006,
+      "no_augment": false,
+      "fusion": "sum",
+      "backbone_weights": null,
+      "hand_locator": true,
+      "init_detector": "runs/augmented/best.pt",
+      "epoch_samples": 8192,
+      "onnx": false,
+      "time_minutes": null
+    },
+    "best_epoch": 10,
+    "parameters": 2918917,
+    "val": {
+      "images": 2857,
+      "ground_truth": 3553,
+      "detections": 3456,
+      "tp": 3347,
+      "map50": 0.9681320093900138,
+      "precision": 0.9684606481481481,
+      "recall": 0.9420208274697439,
+      "f1": 0.9550577828506206,
+      "score_threshold": 0.42,
+      "per_class": {
+        "hand": {
+          "ground_truth": 3553,
+          "detections": 3456,
+          "tp": 3347,
+          "ap50": 0.9681320093900138,
+          "precision": 0.9684606481481481,
+          "recall": 0.9420208274697439
+        }
+      }
+    },
+    "test": {
+      "images": 5035,
+      "ground_truth": 6315,
+      "detections": 6175,
+      "tp": 6005,
+      "map50": 0.9750394402022821,
+      "precision": 0.9724696356275304,
+      "recall": 0.950910530482977,
+      "f1": 0.9615692554043235,
+      "score_threshold": 0.42,
+      "per_class": {
+        "hand": {
+          "ground_truth": 6315,
+          "detections": 6175,
+          "tp": 6005,
+          "ap50": 0.9750394402022821,
+          "precision": 0.9724696356275304,
+          "recall": 0.950910530482977
+        }
+      }
+    }
+  },
+  "roi_classifier": {
+    "classes": [
+      "palm",
+      "fist",
+      "like",
+      "other"
+    ],
+    "best_epoch": 10,
+    "parameters": 11178564,
+    "train_boxes_by_class": {
+      "palm": 1325,
+      "fist": 1301,
+      "like": 1296,
+      "other": 25094
+    },
+    "train_sampling": "equal class quota per epoch; with replacement",
+    "background_probability_within_other": 0.12,
+    "selection": "validation top1 four-class macro-F1, before rejection calibration",
+    "score_threshold": 0.62,
+    "val": {
+      "macro_f1": 0.9887520855021691,
+      "accuracy": 0.9960596678862933,
+      "n": 3553,
+      "confusion_matrix": [
+        [
+          174,
+          0,
+          0,
+          4
+        ],
+        [
+          0,
+          151,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          150,
+          0
+        ],
+        [
+          3,
+          1,
+          4,
+          3064
+        ]
+      ],
+      "per_class": {
+        "palm": {
+          "support": 178,
+          "precision": 0.9830508474576272,
+          "recall": 0.9775280898876404,
+          "f1": 0.9802816901408451
+        },
+        "fist": {
+          "support": 153,
+          "precision": 0.993421052631579,
+          "recall": 0.9869281045751634,
+          "f1": 0.9901639344262295
+        },
+        "like": {
+          "support": 150,
+          "precision": 0.974025974025974,
+          "recall": 1.0,
+          "f1": 0.9868421052631579
+        },
+        "other": {
+          "support": 3072,
+          "precision": 0.9980456026058632,
+          "recall": 0.9973958333333334,
+          "f1": 0.9977206121784435
+        }
+      }
+    },
+    "test": {
+      "macro_f1": 0.9924777419636405,
+      "accuracy": 0.9974663499604117,
+      "n": 6315,
+      "confusion_matrix": [
+        [
+          267,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          278,
+          0,
+          2
+        ],
+        [
+          0,
+          0,
+          282,
+          4
+        ],
+        [
+          5,
+          1,
+          4,
+          5472
+        ]
+      ],
+      "per_class": {
+        "palm": {
+          "support": 267,
+          "precision": 0.9816176470588235,
+          "recall": 1.0,
+          "f1": 0.9907235621521335
+        },
+        "fist": {
+          "support": 280,
+          "precision": 0.996415770609319,
+          "recall": 0.9928571428571429,
+          "f1": 0.9946332737030411
+        },
+        "like": {
+          "support": 286,
+          "precision": 0.986013986013986,
+          "recall": 0.986013986013986,
+          "f1": 0.986013986013986
+        },
+        "other": {
+          "support": 5482,
+          "precision": 0.9989047097480832,
+          "recall": 0.9981758482305728,
+          "f1": 0.9985401459854014
+        }
+      }
+    },
+    "settings": {
+      "data": "data_full",
+      "out": "runs/roi",
+      "backbone_weights": "inputs/resnet18-f37072fd.pth",
+      "epochs": 12,
+      "samples_per_epoch": 8192,
+      "size": 144,
+      "batch": 96,
+      "workers": 2,
+      "seed": 2026
+    },
+    "evaluation_scope": "Ground-truth hand crops; confusion matrix rows are true class and columns are prediction in classes order."
+  },
+  "camera_evaluation": {
+    "thresholds": {
+      "rgb_score_threshold": 0.33,
+      "locator_proposal_threshold": 0.2,
+      "near_side_threshold": 0.2,
+      "roi_accept_threshold": 0.62
+    },
+    "protocol": {
+      "camera": "RGB bilinear, longest edge <=384, JPEG quality 62 (Pillow approximation to browser encoder)",
+      "closeup": "First 50 single-target images in selected split per class, sorted by path. Center square crop on the annotated target; max target side aims at 50% of crop. Constrain crop to source image. GT boxes used only to construct and score this diagnostic, unavailable in live use.",
+      "shadow": "Multiply pixels by 1 - 0.42 exp(-2 (dx^2+dy^2)); offsets from annotated center are divided by box width and height.",
+      "neutral": "Up to first 20 negative images in selected split per prespecified source gesture with exactly one annotated source-gesture box; same zoom/shadow protocol. Activation is a frame-level FP, not a temporal command."
+    },
+    "full_metric_scope": "Each pipeline receives identical JPEGs, then applies its deployment thresholds. Full-frame AP50 uses the emitted boxes only. Negative-image activations count a single frame with any emitted box.",
+    "val": {
+      "manifest_sha256": "f1393d68b25c7fd9da83830385d02a1590e973ac8ea5677b23c6801cd60abef5",
+      "images": 662,
+      "full": {
+        "rgb": {
+          "images": 662,
+          "ground_truth": 481,
+          "detections": 487,
+          "tp": 462,
+          "map50": 0.951668775609452,
+          "precision": 0.9486652977412731,
+          "recall": 0.9604989604989606,
+          "f1": 0.9545454545454546,
+          "score_threshold": 0.0,
+          "per_class": {
+            "palm": {
+              "ground_truth": 178,
+              "detections": 191,
+              "tp": 177,
+              "ap50": 0.980524925333904,
+              "precision": 0.9267015706806283,
+              "recall": 0.9943820224719101
+            },
+            "fist": {
+              "ground_truth": 153,
+              "detections": 152,
+              "tp": 147,
+              "ap50": 0.9576531977522077,
+              "precision": 0.9671052631578947,
+              "recall": 0.9607843137254902
+            },
+            "like": {
+              "ground_truth": 150,
+              "detections": 144,
+              "tp": 138,
+              "ap50": 0.916828203742244,
+              "precision": 0.9583333333333334,
+              "recall": 0.92
+            }
+          },
+          "negative_images": 181,
+          "negative_images_activated": 24,
+          "source_images": {
+            "rgb": 662
+          }
+        },
+        "two_stage": {
+          "images": 662,
+          "ground_truth": 481,
+          "detections": 478,
+          "tp": 463,
+          "map50": 0.9485455047657304,
+          "precision": 0.9686192468619247,
+          "recall": 0.9625779625779626,
+          "f1": 0.9655891553701773,
+          "score_threshold": 0.0,
+          "per_class": {
+            "palm": {
+              "ground_truth": 178,
+              "detections": 182,
+              "tp": 176,
+              "ap50": 0.9750513963402839,
+              "precision": 0.967032967032967,
+              "recall": 0.9887640449438202
+            },
+            "fist": {
+              "ground_truth": 153,
+              "detections": 152,
+              "tp": 148,
+              "ap50": 0.9583361020665828,
+              "precision": 0.9736842105263158,
+              "recall": 0.9673202614379085
+            },
+            "like": {
+              "ground_truth": 150,
+              "detections": 144,
+              "tp": 139,
+              "ap50": 0.9122490158903248,
+              "precision": 0.9652777777777778,
+              "recall": 0.9266666666666666
+            }
+          },
+          "negative_images": 181,
+          "negative_images_activated": 13,
+          "source_images": {
+            "roi_near": 253,
+            "rgb": 409
+          }
+        }
+      },
+      "closeup": {
+        "normal": {
+          "rgb": {
+            "total": {
+              "images": 150,
+              "activated": 95,
+              "top_correct": 94,
+              "top_correct_iou50": 88
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 42,
+                "top_correct": 42,
+                "top_correct_iou50": 39
+              },
+              "fist": {
+                "images": 50,
+                "activated": 21,
+                "top_correct": 20,
+                "top_correct_iou50": 17
+              },
+              "like": {
+                "images": 50,
+                "activated": 32,
+                "top_correct": 32,
+                "top_correct_iou50": 32
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 150,
+              "activated": 147,
+              "top_correct": 147,
+              "top_correct_iou50": 147
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              },
+              "fist": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              },
+              "like": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              }
+            }
+          }
+        },
+        "shadow": {
+          "rgb": {
+            "total": {
+              "images": 150,
+              "activated": 83,
+              "top_correct": 82,
+              "top_correct_iou50": 78
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 39,
+                "top_correct": 39,
+                "top_correct_iou50": 39
+              },
+              "fist": {
+                "images": 50,
+                "activated": 21,
+                "top_correct": 20,
+                "top_correct_iou50": 16
+              },
+              "like": {
+                "images": 50,
+                "activated": 23,
+                "top_correct": 23,
+                "top_correct_iou50": 23
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 150,
+              "activated": 143,
+              "top_correct": 143,
+              "top_correct_iou50": 143
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              },
+              "fist": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              },
+              "like": {
+                "images": 50,
+                "activated": 45,
+                "top_correct": 45,
+                "top_correct_iou50": 45
+              }
+            }
+          }
+        }
+      },
+      "neutral_closeup": {
+        "normal": {
+          "rgb": {
+            "total": {
+              "images": 54,
+              "activated": 11
+            },
+            "by_class": {
+              "dislike": {
+                "images": 11,
+                "activated": 1
+              },
+              "ok": {
+                "images": 13,
+                "activated": 4
+              },
+              "peace": {
+                "images": 12,
+                "activated": 1
+              },
+              "stop": {
+                "images": 18,
+                "activated": 5
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 54,
+              "activated": 3
+            },
+            "by_class": {
+              "dislike": {
+                "images": 11,
+                "activated": 1
+              },
+              "ok": {
+                "images": 13,
+                "activated": 1
+              },
+              "peace": {
+                "images": 12,
+                "activated": 0
+              },
+              "stop": {
+                "images": 18,
+                "activated": 1
+              }
+            }
+          }
+        },
+        "shadow": {
+          "rgb": {
+            "total": {
+              "images": 54,
+              "activated": 9
+            },
+            "by_class": {
+              "dislike": {
+                "images": 11,
+                "activated": 0
+              },
+              "ok": {
+                "images": 13,
+                "activated": 2
+              },
+              "peace": {
+                "images": 12,
+                "activated": 0
+              },
+              "stop": {
+                "images": 18,
+                "activated": 7
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 54,
+              "activated": 2
+            },
+            "by_class": {
+              "dislike": {
+                "images": 11,
+                "activated": 0
+              },
+              "ok": {
+                "images": 13,
+                "activated": 1
+              },
+              "peace": {
+                "images": 12,
+                "activated": 0
+              },
+              "stop": {
+                "images": 18,
+                "activated": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "test": {
+      "manifest_sha256": "51b01c1bda87aefa5577a81c999e6000997f34d628232b5cec7db2251df49131",
+      "images": 1189,
+      "full": {
+        "rgb": {
+          "images": 1189,
+          "ground_truth": 833,
+          "detections": 814,
+          "tp": 759,
+          "map50": 0.9001334230444707,
+          "precision": 0.9324324324324325,
+          "recall": 0.9111644657863145,
+          "f1": 0.9216757741347905,
+          "score_threshold": 0.0,
+          "per_class": {
+            "palm": {
+              "ground_truth": 267,
+              "detections": 289,
+              "tp": 252,
+              "ap50": 0.925915156077119,
+              "precision": 0.8719723183391004,
+              "recall": 0.9438202247191011
+            },
+            "fist": {
+              "ground_truth": 280,
+              "detections": 266,
+              "tp": 259,
+              "ap50": 0.9191622287228725,
+              "precision": 0.9736842105263158,
+              "recall": 0.925
+            },
+            "like": {
+              "ground_truth": 286,
+              "detections": 259,
+              "tp": 248,
+              "ap50": 0.8553228843334207,
+              "precision": 0.9575289575289575,
+              "recall": 0.8671328671328671
+            }
+          },
+          "negative_images": 356,
+          "negative_images_activated": 48,
+          "source_images": {
+            "rgb": 1189
+          }
+        },
+        "two_stage": {
+          "images": 1189,
+          "ground_truth": 833,
+          "detections": 811,
+          "tp": 769,
+          "map50": 0.9130010919438152,
+          "precision": 0.9482120838471023,
+          "recall": 0.9231692677070829,
+          "f1": 0.9355231143552312,
+          "score_threshold": 0.0,
+          "per_class": {
+            "palm": {
+              "ground_truth": 267,
+              "detections": 281,
+              "tp": 256,
+              "ap50": 0.9452405462722762,
+              "precision": 0.9110320284697508,
+              "recall": 0.9588014981273408
+            },
+            "fist": {
+              "ground_truth": 280,
+              "detections": 268,
+              "tp": 262,
+              "ap50": 0.9260039150419653,
+              "precision": 0.9776119402985075,
+              "recall": 0.9357142857142857
+            },
+            "like": {
+              "ground_truth": 286,
+              "detections": 262,
+              "tp": 251,
+              "ap50": 0.867758814517204,
+              "precision": 0.9580152671755725,
+              "recall": 0.8776223776223776
+            }
+          },
+          "negative_images": 356,
+          "negative_images_activated": 35,
+          "source_images": {
+            "rgb": 800,
+            "roi_near": 389
+          }
+        }
+      },
+      "closeup": {
+        "normal": {
+          "rgb": {
+            "total": {
+              "images": 150,
+              "activated": 94,
+              "top_correct": 94,
+              "top_correct_iou50": 84
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 37,
+                "top_correct": 37,
+                "top_correct_iou50": 34
+              },
+              "fist": {
+                "images": 50,
+                "activated": 25,
+                "top_correct": 25,
+                "top_correct_iou50": 18
+              },
+              "like": {
+                "images": 50,
+                "activated": 32,
+                "top_correct": 32,
+                "top_correct_iou50": 32
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 150,
+              "activated": 149,
+              "top_correct": 149,
+              "top_correct_iou50": 149
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 50,
+                "top_correct": 50,
+                "top_correct_iou50": 50
+              },
+              "fist": {
+                "images": 50,
+                "activated": 50,
+                "top_correct": 50,
+                "top_correct_iou50": 50
+              },
+              "like": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 49
+              }
+            }
+          }
+        },
+        "shadow": {
+          "rgb": {
+            "total": {
+              "images": 150,
+              "activated": 77,
+              "top_correct": 77,
+              "top_correct_iou50": 75
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 36,
+                "top_correct": 36,
+                "top_correct_iou50": 36
+              },
+              "fist": {
+                "images": 50,
+                "activated": 19,
+                "top_correct": 19,
+                "top_correct_iou50": 17
+              },
+              "like": {
+                "images": 50,
+                "activated": 22,
+                "top_correct": 22,
+                "top_correct_iou50": 22
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 150,
+              "activated": 146,
+              "top_correct": 146,
+              "top_correct_iou50": 145
+            },
+            "by_class": {
+              "palm": {
+                "images": 50,
+                "activated": 49,
+                "top_correct": 49,
+                "top_correct_iou50": 48
+              },
+              "fist": {
+                "images": 50,
+                "activated": 50,
+                "top_correct": 50,
+                "top_correct_iou50": 50
+              },
+              "like": {
+                "images": 50,
+                "activated": 47,
+                "top_correct": 47,
+                "top_correct_iou50": 47
+              }
+            }
+          }
+        }
+      },
+      "neutral_closeup": {
+        "normal": {
+          "rgb": {
+            "total": {
+              "images": 80,
+              "activated": 17
+            },
+            "by_class": {
+              "dislike": {
+                "images": 20,
+                "activated": 0
+              },
+              "ok": {
+                "images": 20,
+                "activated": 6
+              },
+              "peace": {
+                "images": 20,
+                "activated": 1
+              },
+              "stop": {
+                "images": 20,
+                "activated": 10
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 80,
+              "activated": 1
+            },
+            "by_class": {
+              "dislike": {
+                "images": 20,
+                "activated": 0
+              },
+              "ok": {
+                "images": 20,
+                "activated": 1
+              },
+              "peace": {
+                "images": 20,
+                "activated": 0
+              },
+              "stop": {
+                "images": 20,
+                "activated": 0
+              }
+            }
+          }
+        },
+        "shadow": {
+          "rgb": {
+            "total": {
+              "images": 80,
+              "activated": 14
+            },
+            "by_class": {
+              "dislike": {
+                "images": 20,
+                "activated": 0
+              },
+              "ok": {
+                "images": 20,
+                "activated": 4
+              },
+              "peace": {
+                "images": 20,
+                "activated": 1
+              },
+              "stop": {
+                "images": 20,
+                "activated": 9
+              }
+            }
+          },
+          "two_stage": {
+            "total": {
+              "images": 80,
+              "activated": 0
+            },
+            "by_class": {
+              "dislike": {
+                "images": 20,
+                "activated": 0
+              },
+              "ok": {
+                "images": 20,
+                "activated": 0
+              },
+              "peace": {
+                "images": 20,
+                "activated": 0
+              },
+              "stop": {
+                "images": 20,
+                "activated": 0
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

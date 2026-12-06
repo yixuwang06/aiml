@@ -91,8 +91,8 @@ def draw_cases(data, out, examples, classes):
     return "。".join(captions)+"。绿框为标注，橙框为超过验证阈值的预测；图像在推理后裁切放大。"
 
 
-def smoke_service(data, examples, out, key_file):
-    endpoint = f"http://{socket.gethostname().split('.')[0]}:8765"
+def smoke_service(data, examples, out, key_file, port):
+    endpoint = f"http://{socket.gethostname().split('.')[0]}:{port}"
     opener = build_opener(ProxyHandler({}))
     secret = key_file.read_text().strip()
     def post(path, body=b"", session=""):
@@ -128,13 +128,14 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--verify-service", type=Path, metavar="KEYFILE")
+    parser.add_argument("--service-port", type=int, default=8765)
     a = parser.parse_args()
     if not os.environ.get("SLURM_JOB_ID") or "5090" not in os.popen("nvidia-smi --query-gpu=name --format=csv,noheader").read():
         raise SystemExit("Run on the allocated RTX 5090.")
     a.out.mkdir(exist_ok=True, parents=True)
     examples, classes = example_rows(a.data, a.run)
     if a.verify_service:
-        return smoke_service(a.data, examples, a.out, a.verify_service)
+        return smoke_service(a.data, examples, a.out, a.verify_service, a.service_port)
     panels = draw_cases(a.data, a.out, examples, classes)
     counts = {name: negative_counts(a.run.parent / name) for name in ("baseline", "augmented", "gated")}
     audit = dict(selected=a.run.name, negative_images=counts[a.run.name]["images"],
