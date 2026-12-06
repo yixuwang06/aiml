@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import io
 import json
+import math
 import os
 import secrets
 import socket
@@ -24,7 +25,9 @@ class Controls:
         self.candidate = self.latched = self.last_action = None
         self.since = self.count = self.last_frame = self.events = 0
 
-    def observe(self, label, now):
+    def observe(self, label, now, new_hand=False):
+        if new_hand:
+            self.candidate = self.latched = None
         if now - self.last_frame > 1.5 or label != self.candidate:
             self.candidate, self.since, self.count = label, now, 0
         self.last_frame = now
@@ -54,6 +57,69 @@ def iou(a, b):
     inter = max(0, right - left) * max(0, bottom - top)
     area_a, area_b = (a[2]-a[0])*(a[3]-a[1]), (b[2]-b[0])*(b[3]-b[1])
     return inter / max(1e-9, area_a + area_b - inter)
+
+
+class HandTracker:
+    def __init__(self):
+        self.box = None
+        self.missing_since = None
+        self.last_frame = None
+
+    def affinity(self, candidate):
+        """Spatial match score for one candidate, independent of the gesture label."""
+        a, b = self.box, candidate["box"]
+        aw, ah = a[2] - a[0], a[3] - a[1]
+        bw, bh = b[2] - b[0], b[3] - b[1]
+        if not 1 / 3 <= (bw * bh) / (aw * ah) <= 3:
+            return None
+        dx = (a[0] + a[2] - b[0] - b[2]) / 2
+        dy = (a[1] + a[3] - b[1] - b[3]) / 2
+        distance = math.hypot(dx, dy) / max(math.hypot(aw, ah), math.hypot(bw, bh))
+        overlap = iou(a, b)
+        if overlap < 0.20 and distance > 0.45:
+            return None
+        return 0.55 * overlap + 0.20 * max(0, 1 - distance) + 0.25 * candidate["score"]
+
+    def choose(self, boxes, now):
+        """Return the current box index (or None) and the tracking decision."""
+        if self.last_frame is not None and now - self.last_frame > 1.5:
+            self.box = self.missing_since = None
+        self.last_frame = now
+        candidates = [i for i, d in enumerate(boxes) if d["label"] in ACTIONS]
+        if self.box is not None:
+            best_index, best_score = None, -1.0
+            for i in candidates:
+                score = self.affinity(boxes[i])
+                if score is not None and score > best_score:
+                    best_index, best_score = i, score
+            if best_index is not None:
+                self.box, self.missing_since = boxes[best_index]["box"], None
+                return best_index, "matched"
+            if self.missing_since is None:
+                self.missing_since = now
+            if now - self.missing_since < 0.40:
+                return None, "holding"
+        if not candidates:
+            self.box = self.missing_since = None
+            return None, "lost"
+        state = "switched" if self.box is not None else "initial"
+        index = max(candidates, key=lambda i: boxes[i]["score"])
+        self.box, self.missing_since = boxes[index]["box"], None
+        return index, state
+
+
+class DemoSession:
+    def __init__(self, now):
+        self.last_frame = now
+        self.tracker = HandTracker()
+        self.controls = Controls()
+
+    def observe(self, boxes, now):
+        self.last_frame = now
+        index, state = self.tracker.choose(boxes, now)
+        label = boxes[index]["label"] if index is not None else None
+        control = self.controls.observe(label, now, new_hand=state in ("initial", "switched"))
+        return {"controls": control, "tracking": {"selected": index, "state": state}}
 
 
 def select_boxes(rows, classes, threshold, overlap):
@@ -142,14 +208,12 @@ class Handler(BaseHTTPRequestHandler):
                 if len(srv.sessions) >= 8:
                     return self.reply(429, {"error": "演示会话已满，请先关闭其他会话。"})
                 session = secrets.token_urlsafe(18)
-                controls = Controls()
-                controls.last_frame = now
-                srv.sessions[session] = controls
+                srv.sessions[session] = DemoSession(now)
                 return self.reply(200, {"session": session, "device": srv.detector.gpu,
                                         "threshold": srv.detector.meta["score_threshold"]})
             session = self.headers.get("X-Demo-Session", "")
-            controls = srv.sessions.get(session)
-            if controls is None:
+            current_session = srv.sessions.get(session)
+            if current_session is None:
                 return self.reply(409, {"error": "会话已结束，请重新开启摄像头。"})
             if self.path == "/api/end":
                 del srv.sessions[session]
@@ -167,9 +231,8 @@ class Handler(BaseHTTPRequestHandler):
                 tic = time.monotonic()
                 boxes = srv.detector.infer(jpeg)
                 now = time.monotonic()
-                top = next((d["label"] for d in boxes if d["label"] in ACTIONS), None)
-                state = controls.observe(top, now)
-            self.reply(200, {"boxes": boxes, "controls": state,
+                state = current_session.observe(boxes, now)
+            self.reply(200, {"boxes": boxes, **state,
                              "server_ms": round(1000 * (now - tic), 1)})
         except (ValueError, OSError) as exc:
             if isinstance(exc, (BrokenPipeError, ConnectionResetError)):

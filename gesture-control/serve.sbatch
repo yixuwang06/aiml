@@ -16,9 +16,17 @@ cd "$SLURM_SUBMIT_DIR"
 export PATH="$HOME/miniconda3/envs/dl/bin:$PATH"
 export PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 umask 077
-test -s runs/augmented/detector.ts && test -s runs/augmented/metadata.json || {
-    echo "Missing exported runs/augmented/detector.ts or metadata.json" >&2
+model=augmented
+if [[ -e runs/selected.txt ]]; then
+    model=$(<runs/selected.txt)
+fi
+case "$model" in
+    augmented|gated) ;;
+    *) echo "Expected augmented or gated in runs/selected.txt" >&2; exit 1 ;;
+esac
+test -s "runs/$model/detector.ts" && test -s "runs/$model/metadata.json" || {
+    echo "Missing exported detector.ts or metadata.json in runs/$model" >&2
     exit 1
 }
-exec python demo_server.py --run runs/augmented --bind "$(hostname -s)" \
+exec python demo_server.py --run "runs/$model" --bind "$(hostname -s)" \
     --key-file "demo-$SLURM_JOB_ID.key"

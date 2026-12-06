@@ -267,6 +267,7 @@ def main():
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--lr", type=float, default=0.001)
     parser.add_argument("--no-augment", action="store_true")
+    parser.add_argument("--fusion", choices=("sum", "gated"), default="sum")
     parser.add_argument("--backbone-weights", type=Path)
     parser.add_argument("--onnx", action="store_true")
     parser.add_argument("--time-minutes", type=float, help="Soft budget, including final evaluation and export")
@@ -295,7 +296,7 @@ def main():
         loader_kwargs.update(persistent_workers=True, prefetch_factor=2)
     train_loader = DataLoader(train, shuffle=True, generator=torch.Generator().manual_seed(args.seed), **loader_kwargs)
     val_loader = DataLoader(val, **loader_kwargs)
-    model = GestureDetector(len(classes)).to(device, memory_format=torch.channels_last)
+    model = GestureDetector(len(classes), fusion=args.fusion).to(device, memory_format=torch.channels_last)
     if args.backbone_weights:
         weights = torch.load(args.backbone_weights, map_location="cpu", weights_only=True)
         # Official ImageNet files from older torch versions may lack num_batches_tracked.
@@ -336,7 +337,8 @@ def main():
         history.append(point)
         if validation["map50"] > best:
             best = validation["map50"]
-            checkpoint = dict(model=model.state_dict(), classes=classes, input_size=args.size, epoch=epoch)
+            checkpoint = dict(model=model.state_dict(), classes=classes, input_size=args.size, epoch=epoch,
+                              architecture=model.architecture, fusion=model.fusion)
             temp = args.out / "best.tmp"
             torch.save(checkpoint, temp)
             temp.replace(args.out / "best.pt")
@@ -348,10 +350,12 @@ def main():
         if args.time_minutes and time.monotonic() - start + point["seconds"] + 120 > args.time_minutes * 60:
             break
     del train_loader, val_loader
-    checkpoint = torch.load(args.out / "best.pt", map_location=device, weights_only=True)
-    model.load_state_dict(checkpoint["model"])
+    checkpoint = torch.load(args.out / "best.pt", map_location="cpu", weights_only=True)
+    model = GestureDetector.from_checkpoint(checkpoint).to(device, memory_format=torch.channels_last)
+    deploy = DeploymentModel(model)
     threshold = best_val["score_threshold"]
     metadata = dict(classes=classes, input_size=args.size, score_threshold=threshold, nms_iou=NMS_IOU,
+                    architecture=model.architecture, fusion=model.fusion,
                     input="RGB float32 [0,1], NCHW, bilinear resize", output="top 50 [x1,y1,x2,y2,score,class]")
     save_json(args.out / "metadata.json", metadata)
     test = GestureImages(args.data, "test", classes, args.size)
@@ -364,7 +368,8 @@ def main():
     save_examples(args.out / "test_examples.jpg", test, test_predictions, threshold)
     latency = export_model(deploy, args.out, args.size, device, args.onnx)
     settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
-    metrics = dict(settings=settings, best_epoch=checkpoint["epoch"], epochs_completed=len(history),
+    metrics = dict(settings=settings, architecture=model.architecture, fusion=model.fusion,
+                   best_epoch=checkpoint["epoch"], epochs_completed=len(history),
                    train_images=len(train), val=best_val, test=test_metrics, inference_latency=latency,
                    parameters=sum(p.numel() for p in model.parameters()), device=gpu, torch_version=str(torch.__version__),
                    cuda_version=torch.version.cuda, slurm_job=os.environ.get("SLURM_JOB_ID"),

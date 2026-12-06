@@ -48,8 +48,13 @@ def conv_norm(incoming, outgoing, kernel):
 
 
 class GestureDetector(nn.Module):
-    def __init__(self, num_classes):
+    architecture = "resnet18_center_s8s16"
+
+    def __init__(self, num_classes, fusion="sum"):
         super().__init__()
+        if fusion not in ("sum", "gated"):
+            raise ValueError(f"Unknown feature fusion: {fusion}")
+        self.fusion = fusion
         self.backbone = Backbone()
         self.lateral = conv_norm(128, 64, 1)
         self.context = conv_norm(256, 64, 1)
@@ -62,11 +67,31 @@ class GestureDetector(nn.Module):
             self.box[-1].bias.copy_(torch.tensor([0., 0., math.log(0.2), math.log(0.2)]))
         self.register_buffer("mean", torch.tensor([.485, .456, .406]).view(1, 3, 1, 1))
         self.register_buffer("std", torch.tensor([.229, .224, .225]).view(1, 3, 1, 1))
+        self.gate = None
+        if fusion == "gated":
+            self.gate = nn.Conv2d(128, 1, 1)
+            nn.init.zeros_(self.gate.weight)
+            nn.init.zeros_(self.gate.bias)
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint):
+        architecture = checkpoint.get("architecture", cls.architecture)
+        if architecture != cls.architecture:
+            raise ValueError(f"Unsupported architecture: {architecture}")
+        model = cls(len(checkpoint["classes"]), fusion=checkpoint.get("fusion", "sum"))
+        model.load_state_dict(checkpoint["model"])
+        return model
 
     def forward(self, image):
         fine, coarse = self.backbone((image - self.mean) / self.std)
         expanded = F.interpolate(self.context(coarse), size=fine.shape[-2:], mode="nearest")
-        features = self.fuse(self.lateral(fine) + expanded)
+        fine = self.lateral(fine)
+        if self.gate is None:
+            fused = fine + expanded
+        else:
+            coarse_weight = 2 * self.gate(torch.cat((fine, expanded), dim=1)).sigmoid()
+            fused = (2 - coarse_weight) * fine + coarse_weight * expanded
+        features = self.fuse(fused)
         return self.heat(features), self.box(features)
 
 

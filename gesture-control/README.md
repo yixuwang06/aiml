@@ -11,18 +11,25 @@ cd gesture-control
 sbatch gesture.sbatch
 ```
 
-作业先下载并校验两个输入文件，再根据 HaGRID 的人员标识建立训练、验证和测试清单。同一个人只会出现在一个划分内。训练程序分别运行带数据增强的模型和关闭增强的对照，两组使用同一份划分和初始化。每组按验证集 mAP@0.5 选轮次，按验证集 F1 定置信度阈值。测试输出保存在 `runs/augmented/` 和 `runs/baseline/`。在空的运行目录重训，以免覆盖已有权重。
+作业先下载并校验两个输入文件，再根据 HaGRID 的人员标识建立训练、验证和测试清单。同一个人只会出现在一个划分内。训练程序依次评估三组模型：关闭增强的直接相加基线、开启增强的直接相加模型、开启相同增强的空间门控模型。两种增强模型共享拆分、训练轮数和原有层的初始化。每组按验证集 mAP@0.5 选轮次，按验证集 F1 定置信度阈值。测试输出保存在 `runs/augmented/` 、`runs/baseline/` 和 `runs/gated/`。部署只比较两种增强模型的验证集 mAP50，平局用直接相加模型，选择结果记录于 `runs/selected.txt`。在空的运行目录重训，以免覆盖已有权重。
 
 | 文件 | 用途 |
 | --- | --- |
 | `fetch_inputs.py`、`data_prep.py` | 断点下载、文件哈希校验、按人划分、生成归一化手框 |
 | `model.py`、`train.py` | 网络、目标生成、训练、按类 AP50 评估和 TorchScript 导出 |
+| `select_model.py` | 对齐训练设置，以验证集结果选择部署模型 |
 | `evidence.py` | 统计非指令手势的单帧误检，绘制预测与标注对照，检查 HTTP 指令链路 |
 | `demo_server.py`、`demo.html` | 摄像帧推理、动作防重复触发、阅读卡界面和本人视频录制 |
 
+## 从基线到门控模型
+
+原版在 1/8 分辨率上直接相加浅层特征 F 和上采样后的深层特征 C。新版本把两路各 64 通道的结果拼接，用 1×1 卷积得到逐位置权重 g = 2·sigmoid(conv([F,C]))，再计算 (2−g)·F + g·C。门控卷积零初始化，使训练开始时 g = 1。用同一训练入口的 `--fusion sum` 和 `--fusion gated` 切换结构，检查点记录结构选择，旧检查点默认使用 sum。`test_fusion.py` 在 5090 上检查起始输出相等、梯度可达，以及新增的 129 个参数。
+
+控制端原先逐帧取最高置信度框。当前接口 `HandTracker.choose` 先按框的位置和大小关联同一只手，再把选中手势交给防抖状态机。HTTP 输出中的 `tracking.selected` 指向参与控制的检测框。运行 `python test_tracking.py -v` 可检验双手分数交替、遮挡及接管行为。
+
 ## 摄像头演示
 
-当前训练作业完成后会自动启动推理服务。已有 `runs/augmented/detector.ts` 和 `metadata.json` 时，也可以在需要演示时手动运行 `sbatch serve.sbatch`。在个人电脑将本机端口转发到本次 Slurm 分配的 5090 节点。命令中的 `LOGIN` 指集群登录地址，`NODE` 指这次分配的计算节点。
+当前训练作业完成后会自动启动推理服务。已有选中模型的 `detector.ts`、`metadata.json` 和 `runs/selected.txt` 时，也可以在需要演示时手动运行 `sbatch serve.sbatch`。在个人电脑将本机端口转发到本次 Slurm 分配的 5090 节点。命令中的 `LOGIN` 指集群登录地址，`NODE` 指这次分配的计算节点。
 
 ```sh
 ssh -N -L "127.0.0.1:8765:$NODE:8765" "$LOGIN"

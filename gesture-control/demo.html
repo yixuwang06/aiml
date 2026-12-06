@@ -65,11 +65,12 @@ function draw(result,ms=0){
     const dw=shot.width*scale,dh=shot.height*scale,dx=(V-dw)/2,dy=(H-60-dh)/2;
     ctx.save();ctx.translate(dx+dw,dy);ctx.scale(-1,1);ctx.drawImage(shot,0,0,dw,dh);ctx.restore();
     ctx.save();ctx.beginPath();ctx.rect(dx,dy,dw,dh);ctx.clip();
-    for(const d of result.boxes){
+    for(const [i,d] of result.boxes.entries()){
+      const selected=i===result.tracking?.selected;
       const [x1,y1,x2,y2]=d.box;
       const x=dx+(1-x2)*dw,y=dy+y1*dh,bw=(x2-x1)*dw,bh=(y2-y1)*dh;
-      ctx.lineWidth=3;ctx.strokeStyle="#65ffbf";ctx.strokeRect(x,y,bw,bh);
-      const str=(labels[d.label]||d.label)+" "+Math.round(d.score*100)+"%";
+      ctx.lineWidth=selected?4:2;ctx.strokeStyle=selected?"#65ffbf":"#c6cdd0";ctx.strokeRect(x,y,bw,bh);
+      const str=(selected?"控制手 · ":"")+(labels[d.label]||d.label)+" "+Math.round(d.score*100)+"%";
       ctx.font="600 20px "+font;
       const tw=ctx.measureText(str).width+14,tx=Math.max(dx,Math.min(x,dx+dw-tw)),ty=Math.max(dy,Math.min(y-27,dy+dh-27));
       ctx.fillStyle="#10392e";ctx.fillRect(tx,ty,tw,27);text(str,tx+7,ty+21,20,"#a6ffca",600);

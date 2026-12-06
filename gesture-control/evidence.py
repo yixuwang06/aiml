@@ -134,7 +134,7 @@ def main():
     if a.verify_service:
         return smoke_service(a.data, examples, a.out, a.verify_service)
     panels = draw_cases(a.data, a.out, examples, classes)
-    counts = {name: negative_counts(a.run.parent / name) for name in ("baseline", "augmented")}
+    counts = {name: negative_counts(a.run.parent / name) for name in ("baseline", "augmented", "gated")}
     audit = dict(selected=a.run.name, negative_images=counts[a.run.name]["images"],
                  negative_false_activations=counts[a.run.name]["activated"],
                  negatives_by_run=counts, cases_caption=panels,

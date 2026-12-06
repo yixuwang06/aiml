@@ -10,3 +10,9 @@ __pycache__/
 /runs/augmented/*
 !/runs/augmented/detector.ts
 !/runs/augmented/metadata.json
+!/runs/gated/
+/runs/gated/*
+!/runs/gated/detector.ts
+!/runs/gated/metadata.json
+!/runs/selected.txt
+!/runs/selection.json
