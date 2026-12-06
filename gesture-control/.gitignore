@@ -1,0 +1,12 @@
+__pycache__/
+*.key
+*.log
+*.lock
+/inputs/
+/data/
+/evidence/
+/runs/*
+!/runs/augmented/
+/runs/augmented/*
+!/runs/augmented/detector.ts
+!/runs/augmented/metadata.json
