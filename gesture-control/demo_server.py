@@ -152,6 +152,7 @@ class Detector:
             raise RuntimeError(f"Unexpected allocation device: {self.gpu}. Exiting.")
         self.torch, self.np, self.Image = torch, np, Image
         self.meta = json.loads((run / "metadata.json").read_text())
+        self.fusion = self.meta.get("fusion", "sum")
         if not set(ACTIONS).issubset(self.meta["classes"]):
             raise ValueError("metadata.json must include palm, fist and like.")
         self.model = torch.jit.load(str(run / "detector.ts"), map_location="cuda:0").eval()
@@ -187,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             self.reply(200, self.server.html, "text/html; charset=utf-8")
         elif self.path == "/health":
-            info = {"ready": True, "device": self.server.detector.gpu,
+            info = {"ready": True, "device": self.server.detector.gpu, "fusion": self.server.detector.fusion,
                     "job": os.environ["SLURM_JOB_ID"], "node": socket.gethostname().split(".")[0]}
             nonce = self.headers.get("X-Demo-Challenge", "")
             if len(nonce) == 32 and all(ch in "0123456789abcdef" for ch in nonce):
@@ -209,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(429, {"error": "演示会话已满，请先关闭其他会话。"})
                 session = secrets.token_urlsafe(18)
                 srv.sessions[session] = DemoSession(now)
-                return self.reply(200, {"session": session, "device": srv.detector.gpu,
+                return self.reply(200, {"session": session, "device": srv.detector.gpu, "fusion": srv.detector.fusion,
                                         "threshold": srv.detector.meta["score_threshold"]})
             session = self.headers.get("X-Demo-Session", "")
             current_session = srv.sessions.get(session)

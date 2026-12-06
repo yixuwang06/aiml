@@ -139,7 +139,8 @@ $("cameraButton").onclick=async()=>{
   $("cameraButton").disabled=true;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error("请从 localhost 转发地址打开此页面。");
-    const meta=await post("/api/start");session=meta.session;device=meta.device;
+    const meta=await post("/api/start");session=meta.session;
+    device=meta.device+" · "+(meta.fusion==="gated"?"空间门控":"直接相加");
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{width:{ideal:800},height:{ideal:600},frameRate:{ideal:20}}});
     camera.srcObject=stream;await camera.play();
     shot.width=Math.min(camera.videoWidth,800);shot.height=Math.max(1,Math.round(shot.width*camera.videoHeight/camera.videoWidth));

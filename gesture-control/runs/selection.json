@@ -1,0 +1,8 @@
+{
+  "selected": "augmented",
+  "criterion": "validation mAP50; ties go to sum",
+  "val_map50": {
+    "augmented": 0.9859903952005243,
+    "gated": 0.9849938911883478
+  }
+}

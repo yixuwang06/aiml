@@ -1,6 +1,5 @@
 """Summarize held-out detections and exercise the deployed HTTP endpoint."""
 import argparse
-import io
 import json
 import os
 import socket
@@ -100,23 +99,26 @@ def smoke_service(data, examples, out, key_file):
         headers = {"X-Demo-Key": secret, "X-Demo-Session": session, "Content-Type": "image/jpeg"}
         with opener.open(Request(endpoint+path, data=body, headers=headers), timeout=12) as response:
             return json.load(response)
-    session = post("/api/start")["session"]
+    started = post("/api/start")
+    session = started["session"]
+    audit = read_json(out / "audit.json")
+    expected_fusion = "gated" if audit["selected"] == "gated" else "sum"
+    if started["fusion"] != expected_fusion:
+        raise RuntimeError("The HTTP service loaded a different model from the validation selection.")
     actions, times = [], []
-    for label, expected in [("palm","next"), ("fist","previous"), ("like","bookmark")]:
-        with Image.open(data / examples[label]["image"]) as image:
-            copy = io.BytesIO()
-            image.convert("RGB").save(copy, "JPEG", quality=92)
-        for _ in range(5):
-            result = post("/api/frame", copy.getvalue(), session)
+    frames_per_gesture = 9
+    for label in ("palm", "fist", "like"):
+        jpeg = (data / examples[label]["image"]).read_bytes()
+        for _ in range(frames_per_gesture):
+            result = post("/api/frame", jpeg, session)
             times.append(result["server_ms"])
             if result["controls"]["action"]:
                 actions.append(result["controls"]["action"])
             time.sleep(0.16)
-    note = "在单张 RTX 5090 上，通过部署服务的 HTTP 接口重复发送三张留出图像，共 15 帧。"
+    note = f"在单张 RTX 5090 上，通过部署服务的 HTTP 接口重复发送三张留出图像，共 {len(times)} 帧。"
     note += ("依次触发了下一页、上一页和收藏。" if actions == ["next","previous","bookmark"] else "记录到的指令为 "+str(actions)+"。")
     note += "该测试验证软件链路。真人操作及摄像端帧率须由摄像演示记录。"
-    audit = read_json(out / "audit.json")
-    audit.update(deployment_note=note, http_actions=actions, http_server_ms=times)
+    audit.update(deployment_note=note, http_actions=actions, http_server_ms=times, deployment_fusion=started["fusion"])
     (out/"audit.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2)+"\n")
 
 

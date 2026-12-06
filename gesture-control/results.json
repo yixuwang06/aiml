@@ -1,0 +1,361 @@
+{
+  "data": {
+    "source": "https://huggingface.co/datasets/cj-mills/hagrid-sample-30k-384p",
+    "revision": "40b00da827c57b98efb5bc73f5abf49307c713d4",
+    "archive_sha256": "575efb79315ee0de1415bbbacb0ded975ad156cb7c43b1538f27a91c29134861",
+    "source_images": 31833,
+    "classes": [
+      "palm",
+      "fist",
+      "like"
+    ],
+    "negative_sample_rate": 0.08,
+    "subject_split_target": [
+      0.75,
+      0.1,
+      0.15
+    ],
+    "splits": {
+      "train": {
+        "images": 5502,
+        "subjects": 2496,
+        "negative_images": 1580,
+        "boxes_by_class": {
+          "fist": 1301,
+          "like": 1296,
+          "palm": 1325
+        }
+      },
+      "val": {
+        "images": 662,
+        "subjects": 321,
+        "negative_images": 181,
+        "boxes_by_class": {
+          "fist": 153,
+          "like": 150,
+          "palm": 178
+        }
+      },
+      "test": {
+        "images": 1189,
+        "subjects": 506,
+        "negative_images": 356,
+        "boxes_by_class": {
+          "fist": 280,
+          "like": 286,
+          "palm": 267
+        }
+      }
+    }
+  },
+  "runs": {
+    "baseline": {
+      "val": {
+        "images": 662,
+        "ground_truth": 481,
+        "detections": 488,
+        "tp": 438,
+        "map50": 0.9454425311895304,
+        "precision": 0.8975409836065574,
+        "recall": 0.9106029106029107,
+        "f1": 0.9040247678018576,
+        "score_threshold": 0.29,
+        "per_class": {
+          "palm": {
+            "ground_truth": 178,
+            "detections": 177,
+            "tp": 161,
+            "ap50": 0.9442486660827876,
+            "precision": 0.9096045197740112,
+            "recall": 0.9044943820224719
+          },
+          "fist": {
+            "ground_truth": 153,
+            "detections": 156,
+            "tp": 143,
+            "ap50": 0.9619127706563165,
+            "precision": 0.9166666666666666,
+            "recall": 0.934640522875817
+          },
+          "like": {
+            "ground_truth": 150,
+            "detections": 155,
+            "tp": 134,
+            "ap50": 0.930166156829487,
+            "precision": 0.864516129032258,
+            "recall": 0.8933333333333333
+          }
+        }
+      },
+      "test": {
+        "images": 1189,
+        "ground_truth": 833,
+        "detections": 842,
+        "tp": 741,
+        "map50": 0.9207171320983695,
+        "precision": 0.8800475059382423,
+        "recall": 0.8895558223289316,
+        "f1": 0.8847761194029851,
+        "score_threshold": 0.29,
+        "per_class": {
+          "palm": {
+            "ground_truth": 267,
+            "detections": 276,
+            "tp": 238,
+            "ap50": 0.9190520007907325,
+            "precision": 0.8623188405797102,
+            "recall": 0.8913857677902621
+          },
+          "fist": {
+            "ground_truth": 280,
+            "detections": 278,
+            "tp": 254,
+            "ap50": 0.9452924121448174,
+            "precision": 0.9136690647482014,
+            "recall": 0.9071428571428571
+          },
+          "like": {
+            "ground_truth": 286,
+            "detections": 288,
+            "tp": 249,
+            "ap50": 0.8978069833595587,
+            "precision": 0.8645833333333334,
+            "recall": 0.8706293706293706
+          }
+        }
+      },
+      "best_epoch": 8,
+      "epochs_completed": 24,
+      "parameters": 2919047,
+      "device": "NVIDIA GeForce RTX 5090",
+      "torch_version": "2.11.0+cu130",
+      "cuda_version": "13.0",
+      "inference_latency": {
+        "samples": 40,
+        "warmup": 8,
+        "batch": 1,
+        "precision": "float32",
+        "median_ms": 0.8640110027045012,
+        "p95_ms": 0.9007458080304787
+      }
+    },
+    "augmented": {
+      "val": {
+        "images": 662,
+        "ground_truth": 481,
+        "detections": 486,
+        "tp": 468,
+        "map50": 0.9859903952005243,
+        "precision": 0.9629629629629629,
+        "recall": 0.972972972972973,
+        "f1": 0.96794208893485,
+        "score_threshold": 0.33,
+        "per_class": {
+          "palm": {
+            "ground_truth": 178,
+            "detections": 185,
+            "tp": 177,
+            "ap50": 0.9952476278060222,
+            "precision": 0.9567567567567568,
+            "recall": 0.9943820224719101
+          },
+          "fist": {
+            "ground_truth": 153,
+            "detections": 154,
+            "tp": 148,
+            "ap50": 0.9815613705593171,
+            "precision": 0.961038961038961,
+            "recall": 0.9673202614379085
+          },
+          "like": {
+            "ground_truth": 150,
+            "detections": 147,
+            "tp": 143,
+            "ap50": 0.9811621872362333,
+            "precision": 0.9727891156462585,
+            "recall": 0.9533333333333334
+          }
+        }
+      },
+      "test": {
+        "images": 1189,
+        "ground_truth": 833,
+        "detections": 833,
+        "tp": 788,
+        "map50": 0.9725066951019522,
+        "precision": 0.9459783913565426,
+        "recall": 0.9459783913565426,
+        "f1": 0.9459783913565426,
+        "score_threshold": 0.33,
+        "per_class": {
+          "palm": {
+            "ground_truth": 267,
+            "detections": 287,
+            "tp": 259,
+            "ap50": 0.9744649286164232,
+            "precision": 0.9024390243902439,
+            "recall": 0.9700374531835206
+          },
+          "fist": {
+            "ground_truth": 280,
+            "detections": 272,
+            "tp": 267,
+            "ap50": 0.969368696177566,
+            "precision": 0.9816176470588235,
+            "recall": 0.9535714285714286
+          },
+          "like": {
+            "ground_truth": 286,
+            "detections": 274,
+            "tp": 262,
+            "ap50": 0.9736864605118675,
+            "precision": 0.9562043795620438,
+            "recall": 0.916083916083916
+          }
+        }
+      },
+      "best_epoch": 18,
+      "epochs_completed": 24,
+      "parameters": 2919047,
+      "device": "NVIDIA GeForce RTX 5090",
+      "torch_version": "2.11.0+cu130",
+      "cuda_version": "13.0",
+      "inference_latency": {
+        "samples": 40,
+        "warmup": 8,
+        "batch": 1,
+        "precision": "float32",
+        "median_ms": 0.8650545205455273,
+        "p95_ms": 0.9242800239007919
+      }
+    },
+    "gated": {
+      "val": {
+        "images": 662,
+        "ground_truth": 481,
+        "detections": 475,
+        "tp": 458,
+        "map50": 0.9849938911883478,
+        "precision": 0.9642105263157895,
+        "recall": 0.9521829521829522,
+        "f1": 0.9581589958158996,
+        "score_threshold": 0.45,
+        "per_class": {
+          "palm": {
+            "ground_truth": 178,
+            "detections": 178,
+            "tp": 171,
+            "ap50": 0.9912939529340794,
+            "precision": 0.9606741573033708,
+            "recall": 0.9606741573033708
+          },
+          "fist": {
+            "ground_truth": 153,
+            "detections": 152,
+            "tp": 147,
+            "ap50": 0.9816867459651105,
+            "precision": 0.9671052631578947,
+            "recall": 0.9607843137254902
+          },
+          "like": {
+            "ground_truth": 150,
+            "detections": 145,
+            "tp": 140,
+            "ap50": 0.9820009746658535,
+            "precision": 0.9655172413793104,
+            "recall": 0.9333333333333333
+          }
+        }
+      },
+      "test": {
+        "images": 1189,
+        "ground_truth": 833,
+        "detections": 781,
+        "tp": 756,
+        "map50": 0.9709234018047598,
+        "precision": 0.967989756722151,
+        "recall": 0.907563025210084,
+        "f1": 0.9368029739776952,
+        "score_threshold": 0.45,
+        "per_class": {
+          "palm": {
+            "ground_truth": 267,
+            "detections": 267,
+            "tp": 250,
+            "ap50": 0.9749343108229578,
+            "precision": 0.9363295880149812,
+            "recall": 0.9363295880149812
+          },
+          "fist": {
+            "ground_truth": 280,
+            "detections": 264,
+            "tp": 263,
+            "ap50": 0.9710987750718643,
+            "precision": 0.9962121212121212,
+            "recall": 0.9392857142857143
+          },
+          "like": {
+            "ground_truth": 286,
+            "detections": 250,
+            "tp": 243,
+            "ap50": 0.9667371195194574,
+            "precision": 0.972,
+            "recall": 0.8496503496503497
+          }
+        }
+      },
+      "best_epoch": 16,
+      "epochs_completed": 24,
+      "parameters": 2919176,
+      "device": "NVIDIA GeForce RTX 5090",
+      "torch_version": "2.11.0+cu130",
+      "cuda_version": "13.0",
+      "inference_latency": {
+        "samples": 40,
+        "warmup": 8,
+        "batch": 1,
+        "precision": "float32",
+        "median_ms": 0.8465825230814517,
+        "p95_ms": 0.8743260696064681
+      }
+    }
+  },
+  "model_selection": {
+    "selected": "augmented",
+    "criterion": "validation mAP50; ties go to sum",
+    "val_map50": {
+      "augmented": 0.9859903952005243,
+      "gated": 0.9849938911883478
+    }
+  },
+  "negative_images": {
+    "baseline": {
+      "images": 356,
+      "activated": 76
+    },
+    "augmented": {
+      "images": 356,
+      "activated": 39
+    },
+    "gated": {
+      "images": 356,
+      "activated": 23
+    }
+  },
+  "initialization_check": {
+    "added_parameters": 129,
+    "initial_max_abs_diff": 0.0,
+    "gate_gradient_norm": 0.003435108345001936,
+    "device": "NVIDIA GeForce RTX 5090"
+  },
+  "deployment": {
+    "fusion": "sum",
+    "replayed_test_frames": 27,
+    "observed_commands": [
+      "next",
+      "previous",
+      "bookmark"
+    ],
+    "torchscript_sha256": "7779997472f7dcfe67b7d4ebf46ced1b0c334750a6b25ba4e6e67a491b026fde"
+  }
+}
